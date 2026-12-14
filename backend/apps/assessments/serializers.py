@@ -4,6 +4,9 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.academics.models import TeachingAssignment
+from apps.core.models import Term
+
 from .models import Assessment, AssessmentSettings, GradeBand, SubjectComment
 
 ALLOWED_FILE_TYPES = {".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"}
@@ -125,4 +128,26 @@ class SubjectCommentSerializer(serializers.ModelSerializer):
         user = self.context["request"].user
         if user.role == "teacher" and data["assignment"].teacher_id != user.id:
             raise serializers.ValidationError("You can only comment on classes you teach.")
+        return data
+
+
+class GridMarkSerializer(serializers.Serializer):
+    """One cell of the markbook grid: this student's score in this assessment."""
+
+    assessment = serializers.IntegerField()
+    student = serializers.IntegerField()
+    score = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=Decimal(0), allow_null=True)
+
+
+class SubmissionSerializer(serializers.Serializer):
+    """Which marks are being handed in or reviewed: one class-subject for one term."""
+
+    assignment = serializers.PrimaryKeyRelatedField(queryset=TeachingAssignment.objects.select_related("subject", "school_class", "teacher", "year"))
+    term = serializers.PrimaryKeyRelatedField(queryset=Term.objects.select_related("year"))
+    decision = serializers.ChoiceField(choices=["approve", "return"], required=False, default="approve")
+    note = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+    def validate(self, data):
+        if data["term"].year_id != data["assignment"].year_id:
+            raise serializers.ValidationError("That term is not in the year this class is taught.")
         return data

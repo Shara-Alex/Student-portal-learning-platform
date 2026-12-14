@@ -31,6 +31,34 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "username", "role"]
 
 
+class MeSerializer(UserSerializer):
+    """
+    The logged-in user, plus the facts the frontend needs to decide what to show them:
+      class_teacher_of  ids of the classes whose register is theirs (empty = hide Attendance)
+      hod_of            ids of the departments they head (empty = not an HOD)
+      staff_member      id of their employee record, or null
+    """
+
+    class_teacher_of = serializers.SerializerMethodField()
+    hod_of = serializers.SerializerMethodField()
+    staff_member = serializers.SerializerMethodField()
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ["class_teacher_of", "hod_of", "staff_member"]
+
+    # classes_taught, departments_headed and staff_member are the "related_name"s that the
+    # students and staff modules put on User. Read that way, core does not need to import them.
+    def get_class_teacher_of(self, user):
+        return list(user.classes_taught.values_list("id", flat=True))
+
+    def get_hod_of(self, user):
+        return list(user.departments_headed.values_list("id", flat=True))
+
+    def get_staff_member(self, user):
+        member = getattr(user, "staff_member", None)
+        return member.id if member else None
+
+
 class UserAdminSerializer(serializers.ModelSerializer):
     """What an admin sees and may change on the Users screen in Settings."""
 

@@ -7,11 +7,14 @@ assessments: tests and exams, the marks students get, and how marks become grade
                            with optional question paper and marking scheme files.
 - Mark                     one student's score in one assessment.
 - SubjectComment           the teacher's end-of-term comment for one student in one subject.
+- MarkSubmission           "Mr Ncube has handed in Form 1A Mathematics for Term 1", and what the
+                           HOD or an admin decided about it.
 
 Results (term mark, grade, report card, transcript) are NOT stored. They are
 worked out from the marks every time they are asked for (see services.py), so
 a parent always sees the latest figures the moment a teacher saves a mark.
 """
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -141,3 +144,36 @@ class SubjectComment(TimeStamped):
 
     def __str__(self):
         return f"{self.student} - {self.assignment.subject}: {self.text[:40]}"
+
+
+class MarkSubmission(TimeStamped):
+    """
+    A teacher handing in one class's marks for one subject for one term.
+
+    No row at all means "still being entered" (a draft). Once SUBMITTED or APPROVED the
+    marks are locked to the teacher; RETURNED unlocks them so they can be corrected.
+    """
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted, waiting for review"
+        RETURNED = "returned", "Returned for correction"
+        APPROVED = "approved", "Approved"
+
+    LOCKED = (Status.SUBMITTED, Status.APPROVED)
+
+    assignment = models.ForeignKey(TeachingAssignment, on_delete=models.CASCADE, related_name="submissions")
+    term = models.ForeignKey(Term, on_delete=models.CASCADE, related_name="mark_submissions")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUBMITTED)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    submitted_at = models.DateTimeField()
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)  # the reviewer's reason when returning
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["assignment", "term"], name="one_submission_per_class_subject_term"),
+        ]
+
+    def __str__(self):
+        return f"{self.assignment} {self.term}: {self.status}"

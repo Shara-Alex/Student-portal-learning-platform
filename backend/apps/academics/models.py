@@ -28,6 +28,10 @@ class Subject(TimeStamped):
     name = models.CharField(max_length=100, unique=True)
     code = models.CharField(max_length=20, unique=True)  # short label for the timetable, e.g. "MATH"
     group = models.CharField(max_length=20, choices=Group.choices, default=Group.PRACTICAL)
+    # Which department owns the subject. Its head (the HOD) reviews the marks teachers submit for it.
+    department = models.ForeignKey(
+        "staff.Department", on_delete=models.SET_NULL, null=True, blank=True, related_name="subjects"
+    )
 
     class Meta:
         ordering = ["name"]

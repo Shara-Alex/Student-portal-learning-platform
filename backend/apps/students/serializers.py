@@ -42,6 +42,9 @@ class StudentSerializer(serializers.ModelSerializer):
     current_class = serializers.SerializerMethodField()
     current_class_name = serializers.SerializerMethodField()
     username = serializers.CharField(source="user.username", read_only=True, default="")
+    # The photo goes IN here (multipart upload) and comes OUT through /api/students/students/<id>/photo/.
+    photo = serializers.ImageField(write_only=True, required=False, allow_null=True)
+    has_photo = serializers.SerializerMethodField()
 
     class Meta:
         model = Student
@@ -51,7 +54,16 @@ class StudentSerializer(serializers.ModelSerializer):
             "blood_group", "allergies", "medical_notes",
             "guardians", "guardian_details",
             "school_class", "current_class", "current_class_name", "username",
+            "photo", "has_photo",
         ]
+
+    def get_has_photo(self, obj):
+        return bool(obj.photo)
+
+    def validate_photo(self, value):
+        if value is not None and value.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError("The photo is larger than 2 MB.")
+        return value
 
     # --- reading -----------------------------------------------------------
     def _current_enrolment(self, obj):

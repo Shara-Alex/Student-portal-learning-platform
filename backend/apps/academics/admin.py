@@ -7,7 +7,7 @@ from .models import Period, Subject, TeachingAssignment, TimetableEntry
 class SubjectAdmin(admin.ModelAdmin):
     list_display = ("name", "code", "group")
     list_filter = ("group",)
-    search_fields = ("name", "code")
+    search_fields = ("name", "code", "type")
 
 
 @admin.register(TeachingAssignment)

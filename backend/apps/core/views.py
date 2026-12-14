@@ -20,6 +20,7 @@ from .serializers import (
     AcademicYearSerializer,
     ChangePasswordSerializer,
     ForgotPasswordSerializer,
+    MeSerializer,
     ResetPasswordSerializer,
     SchoolSerializer,
     SetPasswordSerializer,
@@ -33,7 +34,7 @@ from .services import fresh_tokens, send_reset_link
 class MeView(generics.RetrieveUpdateAPIView):
     """GET /api/auth/me/ -> the logged-in user. PATCH to change your own name, email or phone."""
 
-    serializer_class = UserSerializer
+    serializer_class = MeSerializer
 
     def get_object(self):
         return self.request.user

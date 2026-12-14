@@ -102,6 +102,7 @@ class Student(TimeStamped):
     gender = models.CharField(max_length=1, choices=Gender.choices)
     date_of_birth = models.DateField(null=True, blank=True)
     admission_date = models.DateField(default=timezone.localdate)
+    photo = models.ImageField(upload_to="students/photos/", blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     address = models.TextField(blank=True)
     # Medical info: what staff need to know in an emergency.

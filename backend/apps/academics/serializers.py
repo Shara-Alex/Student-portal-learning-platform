@@ -11,9 +11,11 @@ def current_year():
 
 
 class SubjectSerializer(serializers.ModelSerializer):
+    department_name = serializers.CharField(source="department.name", read_only=True, default="")
+
     class Meta:
         model = Subject
-        fields = ["id", "name", "code", "group"]
+        fields = ["id", "name", "code", "group", "department", "department_name"]
 
 
 class TeachingAssignmentSerializer(serializers.ModelSerializer):

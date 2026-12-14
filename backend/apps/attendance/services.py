@@ -1,19 +1,13 @@
 from collections import defaultdict
 
-from apps.academics.models import TeachingAssignment
-
 from .models import AttendanceRecord
 
 
 def can_mark(user, school_class):
-    """Admins, the class teacher, and any teacher who teaches that class may mark its register."""
+    """The register belongs to the class teacher. Admins may mark any class (to cover an absence)."""
     if user.role == "admin":
         return True
-    if user.role != "teacher":
-        return False
-    return school_class.class_teacher_id == user.id or TeachingAssignment.objects.filter(
-        school_class=school_class, teacher=user, year__is_current=True
-    ).exists()
+    return user.role == "teacher" and school_class.class_teacher_id == user.id
 
 
 def tally(records):

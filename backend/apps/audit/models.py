@@ -19,6 +19,9 @@ class AuditEntry(models.Model):
     class Action(models.TextChoices):
         MARK_CHANGED = "mark_changed", "Mark changed"
         ASSESSMENT_DELETED = "assessment_deleted", "Assessment deleted"
+        MARKS_SUBMITTED = "marks_submitted", "Marks submitted"
+        MARKS_RETURNED = "marks_returned", "Marks returned to the teacher"
+        MARKS_APPROVED = "marks_approved", "Marks approved"
         PAYMENT_RECORDED = "payment_recorded", "Payment recorded"
         PAYMENT_DELETED = "payment_deleted", "Payment deleted"
         INVOICE_DELETED = "invoice_deleted", "Invoice deleted"

@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.communication",
     "apps.admissions",
     "apps.notifications",
+    "apps.staff",
     "apps.audit",
 ]
 
@@ -126,7 +127,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # --- API ---
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.core.authentication.SchoolJWTAuthentication",  # JWT login + "families may only view"
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",

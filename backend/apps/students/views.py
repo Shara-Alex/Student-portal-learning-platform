@@ -1,8 +1,11 @@
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
+from django.http import FileResponse
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.filters import SearchFilter
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.audit import services as audit
@@ -92,6 +95,14 @@ class StudentViewSet(viewsets.ModelViewSet):
         if params.get("status"):
             qs = qs.filter(status=params["status"])
         return qs
+
+    @action(detail=True, permission_classes=[IsAuthenticated])
+    def photo(self, request, pk=None):
+        """GET /api/students/students/<id>/photo/  Staff, the student's guardians, or the student (get_queryset decides)."""
+        student = self.get_object()
+        if not student.photo:
+            raise NotFound("No photo has been uploaded.")
+        return FileResponse(student.photo.open("rb"))
 
     @action(detail=True, methods=["post"], permission_classes=[IsOffice])
     def login(self, request, pk=None):

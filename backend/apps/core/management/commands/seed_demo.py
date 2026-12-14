@@ -18,6 +18,7 @@ from apps.admissions.models import Application
 from apps.core.models import AcademicYear, School, Term, User
 from apps.events.models import Announcement, Event
 from apps.fees.models import Fee
+from apps.staff.models import Department, StaffMember
 from apps.students.models import Guardian, SchoolClass, Student
 
 PASSWORD = "demo12345"  # the same for every demo login; change it before showing anyone real data
@@ -95,6 +96,22 @@ class Command(BaseCommand):
             )
 
         subjects = [Subject.objects.create(name=name, code=code, group=group) for name, code, group in SUBJECTS]
+
+        # Two departments, each with a head (HOD) who reviews the marks of its subjects.
+        by_username = {t.username: t for t in teachers}
+        sciences = Department.objects.create(name="Sciences", head=by_username["phiri"])
+        languages = Department.objects.create(name="Languages and humanities", head=by_username["ncube"])
+        for subject in subjects:
+            subject.department = sciences if subject.group in ("maths", "science", "practical") else languages
+            subject.save()
+        # An employee record for everyone on staff, linked to their login.
+        jobs = {"admin": "Head teacher", "teacher": "Teacher", "bursar": "Bursar", "front_office": "Receptionist"}
+        for number, user in enumerate(User.objects.exclude(role__in=["parent", "student"]).order_by("id"), start=1):
+            StaffMember.objects.create(
+                employee_number=f"EMP-{number:03d}", first_name=user.first_name or user.username, last_name=user.last_name,
+                job_title=jobs[user.role], user=user, date_joined=date(today.year - 2, 1, 10),
+                department=next((d for d in (sciences, languages) if d.head_id == user.id), None),
+            )
         periods = [
             Period.objects.create(name=name, start_time=time(*start), end_time=time(*end), is_break=is_break)
             for name, start, end, is_break in PERIODS
@@ -140,8 +157,8 @@ class Command(BaseCommand):
         self.stdout.write(f"  Password for every demo login: {PASSWORD}")
         self.stdout.write("  admin   (administrator: can change everything; also opens /admin)")
         self.stdout.write("  banda   (teacher: Mathematics and History)")
-        self.stdout.write("  ncube   (teacher: English and Shona)")
-        self.stdout.write("  phiri   (teacher: Science and Agriculture)")
+        self.stdout.write("  ncube   (teacher: English and Shona; head of Languages and humanities)")
+        self.stdout.write("  phiri   (teacher: Science and Agriculture; head of Sciences)")
         self.stdout.write("  bursar  (bursar: fees only)")
         self.stdout.write("  office  (front office: students and admissions)")
         self.stdout.write("  parent  (parent of Tariro and Tinashe Moyo: sees only her own children)")

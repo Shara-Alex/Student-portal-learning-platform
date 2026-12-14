@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.models import User
+from apps.core.permissions import IsAnyStaff
 
 from .models import Message
 from .serializers import STAFF, MessageSerializer
@@ -20,6 +21,7 @@ class MessageViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Cr
     """
 
     serializer_class = MessageSerializer
+    permission_classes = [IsAnyStaff]  # parents and students have view-only accounts and no messages
 
     def get_queryset(self):
         user = self.request.user

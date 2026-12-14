@@ -196,3 +196,153 @@ class AssessmentsApiTests(TestCase):
 
         self.client.force_authenticate(self.ncube)  # not the maths teacher
         self.assertEqual(self.client.post("/api/assessments/comments/", body).status_code, 400)
+
+
+class MarksWorkflowTests(TestCase):
+    """Entering a whole grid at once, class positions, and handing marks in to the HOD."""
+
+    def setUp(self):
+        from apps.staff.models import Department
+
+        self.client = APIClient()
+        self.admin = User.objects.create_user("admin", password="x", role="admin")
+        self.banda = User.objects.create_user("banda", password="x", role="teacher")   # teaches maths, heads Languages
+        self.ncube = User.objects.create_user("ncube", password="x", role="teacher")   # teaches english, heads Sciences
+        self.phiri = User.objects.create_user("phiri", password="x", role="teacher")   # teaches nothing here
+        self.year = AcademicYear.objects.create(name="2026", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31), is_current=True)
+        self.term = Term.objects.create(year=self.year, name="Term 1", start_date=date(2026, 1, 13), end_date=date(2026, 4, 9), is_current=True)
+        self.form1 = SchoolClass.objects.create(name="Form 1A", level=1)
+        sciences = Department.objects.create(name="Sciences", head=self.ncube)
+        languages = Department.objects.create(name="Languages", head=self.banda)
+        self.maths = Subject.objects.create(name="Mathematics", code="MATH", department=sciences)
+        self.english = Subject.objects.create(name="English", code="ENG", department=languages)
+        self.maths_1a = TeachingAssignment.objects.create(year=self.year, school_class=self.form1, subject=self.maths, teacher=self.banda)
+        self.english_1a = TeachingAssignment.objects.create(year=self.year, school_class=self.form1, subject=self.english, teacher=self.ncube)
+        self.students = [
+            Student.objects.create(admission_number=f"S{i}", first_name=name, last_name="Moyo", gender="M")
+            for i, name in enumerate(["Tino", "Rudo", "Farai"], start=1)
+        ]
+        for student in self.students:
+            student.enrol(self.form1, self.year)
+        self.test1 = Assessment.objects.create(assignment=self.maths_1a, term=self.term, name="Test 1", category="coursework", date=date(2026, 2, 1), total_marks=50)
+        self.exam = Assessment.objects.create(assignment=self.maths_1a, term=self.term, name="Exam", category="exam", date=date(2026, 4, 1), total_marks=100)
+        self.grid = f"/api/assessments/gradebook/?assignment={self.maths_1a.id}&term={self.term.id}"
+        self.client.force_authenticate(self.banda)
+
+    def cells(self, *triples):
+        return {"marks": [{"assessment": a.id, "student": s.id, "score": score} for a, s, score in triples]}
+
+    def fill(self):
+        tino, rudo, farai = self.students
+        return self.client.post(self.grid, self.cells(
+            (self.test1, tino, 40), (self.exam, tino, 80),
+            (self.test1, rudo, 25), (self.exam, rudo, 50),
+            (self.test1, farai, 40), (self.exam, farai, 80),
+        ), format="json")
+
+    def step(self, name, **extra):
+        body = {"assignment": self.maths_1a.id, "term": self.term.id, **extra}
+        return self.client.post(f"/api/assessments/submissions/{name}/", body, format="json")
+
+    # ---- entering marks ---------------------------------------------------------
+    def test_whole_grid_saves_in_one_request(self):
+        r = self.fill()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(Mark.objects.count(), 6)
+        tino = next(row for row in r.data["rows"] if row["full_name"] == "Tino Moyo")
+        self.assertEqual((tino["coursework"], tino["exam"], tino["final"]), (80.0, 80.0, 80.0))
+        self.assertEqual((r.data["status"], r.data["locked"]), ("draft", False))
+
+    def test_one_bad_cell_saves_nothing(self):
+        tino, rudo, _ = self.students
+        r = self.client.post(self.grid, self.cells((self.test1, tino, 40), (self.test1, rudo, 51)), format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Mark.objects.count(), 0)
+
+    def test_grid_refuses_other_teachers_and_foreign_assessments(self):
+        tino = self.students[0]
+        other = Assessment.objects.create(assignment=self.english_1a, term=self.term, name="Essay", date=date(2026, 2, 1), total_marks=20)
+        self.assertEqual(self.client.post(self.grid, self.cells((other, tino, 10)), format="json").status_code, 400)
+        self.client.force_authenticate(self.ncube)
+        self.assertEqual(self.client.post(self.grid, self.cells((self.test1, tino, 10)), format="json").status_code, 403)
+
+    # ---- totals and positions --------------------------------------------------------
+    def test_total_and_class_position(self):
+        self.fill()
+        tino, rudo, farai = self.students
+        rows = {r["student"]: r for r in self.client.get(f"/api/assessments/class-results/?school_class={self.form1.id}&term={self.term.id}").data}
+        # Tino and Farai tie on 80 and share 1st; Rudo on 50 is 3rd, not 2nd.
+        self.assertEqual([rows[s.id]["position"] for s in (tino, rudo, farai)], [1, 3, 1])
+        self.assertEqual((rows[tino.id]["total"], rows[tino.id]["out_of"]), (80.0, 100))
+        card = self.client.get(f"/api/assessments/report-card/?student={rudo.id}&term={self.term.id}").data
+        self.assertEqual((card["position"], card["class_size"], card["total"], card["average"]), (3, 3, 50.0, 50.0))
+
+    # ---- handing in --------------------------------------------------------------------
+    def test_submit_locks_return_unlocks_approve_finishes(self):
+        tino = self.students[0]
+        self.assertEqual(self.step("submit").status_code, 400)  # nothing entered yet
+        self.fill()
+        r = self.step("submit")
+        self.assertEqual((r.status_code, r.data["status"]), (200, "submitted"))
+
+        # locked for the teacher: marks, new assessments and comments are all refused
+        self.assertEqual(self.client.post(self.grid, self.cells((self.test1, tino, 1)), format="json").status_code, 400)
+        self.assertEqual(self.client.post(f"/api/assessments/assessments/{self.test1.id}/marks/", {"marks": []}, format="json").status_code, 400)
+        self.assertEqual(self.client.delete(f"/api/assessments/assessments/{self.test1.id}/").status_code, 400)
+        self.assertEqual(self.client.get(self.grid).data["locked"], True)
+        self.assertEqual(self.step("review", decision="approve").status_code, 403)  # nobody approves their own marks
+
+        # the HOD of Sciences sends it back
+        self.client.force_authenticate(self.ncube)
+        self.assertEqual(self.step("review", decision="return").status_code, 400)  # a reason is required
+        r = self.step("review", decision="return", note="Rudo's exam mark looks wrong")
+        self.assertEqual((r.data["status"], r.data["note"]), ("returned", "Rudo's exam mark looks wrong"))
+
+        # the teacher corrects it and hands in again; the HOD approves
+        self.client.force_authenticate(self.banda)
+        self.assertEqual(self.client.post(self.grid, self.cells((self.exam, self.students[1], 60)), format="json").status_code, 200)
+        self.assertEqual(self.step("submit").data["status"], "submitted")
+        self.client.force_authenticate(self.ncube)
+        self.assertEqual(self.step("review", decision="approve").data["status"], "approved")
+        self.assertEqual(self.step("review", decision="return", note="again").status_code, 400)  # only an admin reopens approved marks
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.step("review", decision="return", note="Reopened by the head").data["status"], "returned")
+
+    def test_an_admin_can_still_correct_locked_marks(self):
+        self.fill()
+        self.step("submit")
+        self.client.force_authenticate(self.admin)
+        r = self.client.post(self.grid, self.cells((self.test1, self.students[0], 45)), format="json")
+        self.assertEqual((r.status_code, r.data["locked"]), (200, False))
+
+    def test_who_sees_whose_progress(self):
+        self.fill()
+        self.step("submit")
+        rows = lambda: {r["subject"]: r for r in self.client.get("/api/assessments/submissions/").data["rows"]}
+
+        self.client.force_authenticate(self.admin)  # everything
+        seen = rows()
+        self.assertEqual(sorted(seen), ["English", "Mathematics"])
+        self.assertEqual((seen["Mathematics"]["status"], seen["Mathematics"]["marks_entered"], seen["Mathematics"]["marks_expected"]), ("submitted", 6, 6))
+        self.assertEqual((seen["English"]["status"], seen["English"]["assessments"]), ("draft", 0))
+
+        self.client.force_authenticate(self.ncube)  # HOD of Sciences: maths (to review) and his own English
+        seen = rows()
+        self.assertEqual(sorted(seen), ["English", "Mathematics"])
+        self.assertEqual((seen["Mathematics"]["can_review"], seen["English"]["can_review"], seen["English"]["can_submit"]), (True, False, True))
+
+        self.client.force_authenticate(self.banda)  # HOD of Languages: English, plus her own maths
+        self.assertEqual(rows()["Mathematics"]["can_review"], False)
+
+        self.client.force_authenticate(self.phiri)  # an ordinary teacher with no classes here
+        self.assertEqual(rows(), {})
+
+    def test_hand_in_steps_are_audited(self):
+        from apps.audit.models import AuditEntry
+
+        self.fill()
+        self.step("submit")
+        self.client.force_authenticate(self.admin)
+        self.step("review", decision="approve")
+        actions = list(AuditEntry.objects.filter(action__startswith="marks_").order_by("id").values_list("action", "actor_name"))
+        self.assertEqual(actions, [("marks_submitted", "banda"), ("marks_approved", "admin")])

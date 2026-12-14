@@ -11,6 +11,10 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   server: {
     port: 5173,
-    proxy: { "/api": process.env.VITE_API_URL || "http://localhost:8000" },
+    // host: true lets other devices on the same Wi-Fi (a phone) open the site at http://<this PC's IP>:5173.
+    host: true,
+    // changeOrigin makes the forwarded request look like it came from localhost, which is the only
+    // name Django accepts in development. Without it a phone gets "Bad Request (400)" on every /api call.
+    proxy: { "/api": { target: process.env.VITE_API_URL || "http://localhost:8000", changeOrigin: true } },
   },
 });
