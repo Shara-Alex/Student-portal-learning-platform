@@ -67,6 +67,16 @@ async function download(url: string, fallbackName = "download") {
   URL.revokeObjectURL(link.href);
 }
 
+/**
+ * Fetch a protected picture and give back a local address an <img> can show ("blob:...").
+ * Like download(), this exists because a plain <img src> cannot send the login token.
+ */
+async function blob(url: string) {
+  const res = await send("GET", url);
+  if (!res.ok) throw new ApiError(res.status, null);
+  return URL.createObjectURL(await res.blob());
+}
+
 /** The shape Django REST Framework returns for paginated lists. */
 export interface Paginated<T> {
   count: number;
@@ -102,4 +112,5 @@ export const api = {
   patch: <T>(url: string, body?: unknown) => request<T>("PATCH", url, body),
   delete: <T>(url: string) => request<T>("DELETE", url),
   download,
+  blob,
 };

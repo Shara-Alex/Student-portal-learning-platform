@@ -1,7 +1,7 @@
-import { FINANCE, inGroup, OFFICE, TEACHING } from "@/lib/roles";
+import { ALL_STAFF, FINANCE, inGroup, OFFICE, TEACHING } from "@/lib/roles";
 import { currentTerm } from "@/lib/term";
 import { useApplications } from "@/modules/admissions/api";
-import { useOutstanding } from "@/modules/assessments/api";
+import { useOutstanding, useSubmissions } from "@/modules/assessments/api";
 import { useMyRegisters } from "@/modules/attendance/api";
 import { useUnreadCount } from "@/modules/communication/api";
 import { useFeeSummary } from "@/modules/fees/api";
@@ -27,7 +27,8 @@ export function TodoList({ role }: { role: Role }) {
   // Each list is only asked for if this role is allowed to see it.
   const registers = useMyRegisters(teaches);
   const marks = useOutstanding(teaches);
-  const unread = useUnreadCount();
+  const unread = useUnreadCount(inGroup(role, ALL_STAFF));
+  const handedIn = useSubmissions("", teaches && !!term); // needs a current term to count against
   const applications = useApplications(inGroup(role, OFFICE));
   const fees = useFeeSummary(term ? String(term.id) : "", inGroup(role, FINANCE));
 
@@ -46,6 +47,15 @@ export function TodoList({ role }: { role: Role }) {
   }
   for (const a of marks.data ?? []) {
     todos.push({ key: `marks-${a.id}`, title: `Enter marks for ${a.name}`, detail: `${a.school_class_name} ${a.subject_name} · ${a.marked} of ${a.students} marked`, to: "/assessments", action: "Open markbook" });
+  }
+  // An HOD or an admin: marks that teachers have handed in and that wait for their decision.
+  const toReview = (handedIn.data?.rows ?? []).filter((r) => r.status === "submitted" && r.can_review).length;
+  if (toReview) {
+    todos.push({ key: "review", title: "Review handed-in marks", detail: `${toReview} class mark sheet(s) waiting for approval`, to: "/assessments?tab=handin", action: "Open hand-in" });
+  }
+  // A teacher: marks sent back to be corrected.
+  for (const r of (handedIn.data?.rows ?? []).filter((r) => r.status === "returned" && r.can_submit)) {
+    todos.push({ key: `returned-${r.assignment}`, title: `Correct the marks for ${r.school_class} ${r.subject}`, detail: `Returned: ${r.note}`, to: `/assessments?class=${r.assignment}`, action: "Open markbook" });
   }
   if (unread.data?.count) {
     todos.push({ key: "messages", title: "Read your messages", detail: `${unread.data.count} unread`, to: "/communication", action: "Open inbox" });

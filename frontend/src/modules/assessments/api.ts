@@ -2,12 +2,12 @@ import { api } from "@/lib/api";
 import { query, useRemove, useSave } from "@/lib/crud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  Assessment, ClassResult, GradeBand, GradeBandInput, GradingSettings, Markbook, ReportCard, Transcript,
+  Assessment, ClassResult, GradeBand, GradeBandInput, GridMark, GradingSettings, Markbook, ReportCard, SubmissionRow, Transcript,
 } from "./types";
 
 const BASE = "/api/assessments";
 // Any change to marks, assessments or grading rules changes results, so all of these refetch together.
-const RESULTS = ["markbook", "class-results", "report-card", "transcript"];
+const RESULTS = ["markbook", "class-results", "report-card", "transcript", "submissions"];
 
 // ---- Reading --------------------------------------------------------------
 export const useMarkbook = (assignment: string, term: string) =>
@@ -63,12 +63,40 @@ function useAction<TInput, TResult>(run: (input: TInput) => Promise<TResult>, re
 export const useSaveAssessment = () => useSave<FormData, Assessment>(`${BASE}/assessments`, RESULTS);
 export const useDeleteAssessment = () => useRemove(`${BASE}/assessments`, RESULTS);
 
-/** Save one student's score in one assessment (one cell of the markbook). */
-export const useSaveMark = () =>
+/**
+ * Save many cells of the markbook grid in ONE request. Send only the cells that changed.
+ * All or nothing: one bad cell (a score above the total, say) refuses the whole save, so the
+ * sheet is never half-saved. The reply is the fresh grid, which we put straight into the cache.
+ */
+export function useSaveGrid(assignment: string, term: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (marks: GridMark[]) => api.post<Markbook>(`${BASE}/gradebook/${query({ assignment, term })}`, { marks }),
+    onSuccess: (fresh) => {
+      client.setQueryData(["markbook", assignment, term], fresh);
+      RESULTS.forEach((key) => client.invalidateQueries({ queryKey: [key] }));
+    },
+  });
+}
+
+// ---- Handing marks in -----------------------------------------------------
+/** Every class-subject this user may see for a term, and where its marks have got to. term "" = the current term. */
+export const useSubmissions = (term: string, enabled = true) =>
+  useQuery({
+    queryKey: ["submissions", term],
+    queryFn: () => api.get<{ term: number; rows: SubmissionRow[] }>(`${BASE}/submissions/${query({ term })}`),
+    enabled,
+  });
+
+/** The teacher hands one class-subject in. After this they can no longer change its marks. */
+export const useSubmitMarks = () =>
+  useAction((data: { assignment: number; term: number }) => api.post<SubmissionRow>(`${BASE}/submissions/submit/`, data), ["submissions", "markbook"]);
+
+/** An HOD or an admin approves the marks, or returns them with a note saying what to fix. */
+export const useReviewMarks = () =>
   useAction(
-    ({ assessment, student, score }: { assessment: number; student: number; score: number | null }) =>
-      api.post(`${BASE}/assessments/${assessment}/marks/`, { marks: [{ student, score }] }),
-    RESULTS,
+    (data: { assignment: number; term: number; decision: "approve" | "return"; note: string }) => api.post<SubmissionRow>(`${BASE}/submissions/review/`, data),
+    ["submissions", "markbook"],
   );
 
 export const useSaveComment = () =>

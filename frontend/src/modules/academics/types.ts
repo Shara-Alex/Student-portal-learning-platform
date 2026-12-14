@@ -15,6 +15,8 @@ export interface Subject {
   name: string;
   code: string;
   group: SubjectGroup;
+  department: number | null; // whose head (HOD) reviews this subject's marks
+  department_name: string;
 }
 
 /** "This teacher teaches this subject to this class this year." */
@@ -54,7 +56,7 @@ export interface TimetableEntry {
   school_class_name: string;
 }
 
-export type SubjectInput = Omit<Subject, "id">;
+export type SubjectInput = Pick<Subject, "name" | "code" | "group" | "department">;
 export type PeriodInput = Omit<Period, "id">;
 export type AssignmentInput = Pick<TeachingAssignment, "school_class" | "subject" | "teacher">;
 export type TimetableInput = Pick<TimetableEntry, "assignment" | "day" | "period" | "room">;

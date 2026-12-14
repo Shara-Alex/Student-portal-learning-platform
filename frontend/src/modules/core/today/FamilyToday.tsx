@@ -47,7 +47,7 @@ function ChildCard({ child, term }: { child: Student; term: string }) {
       </div>
       {child.current_class && <DayStrip filters={{ school_class: String(child.current_class) }} detail={(e) => e.teacher_name} />}
       <div className="flex flex-wrap gap-1 border-t border-dashed border-line pt-2">
-        {link("results", "Results")}{link("attendance", "Attendance")}{link("fees", "Fees")}{link("timetable", "Timetable")}
+        {link("results", "Marks")}{link("attendance", "Attendance")}{link("fees", "Fees")}{link("timetable", "Timetable")}
       </div>
     </Card>
   );

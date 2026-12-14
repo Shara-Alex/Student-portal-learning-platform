@@ -8,7 +8,7 @@ import { useClassResults } from "../api";
 import { ReportCardView } from "./ReportCardView";
 import { TermPicker } from "@/components/TermPicker";
 
-/** Pick a class and a term, see every student's average, open one to read or print their report card. */
+/** Pick a class and a term, see every student's total, average and place in the class, open one to read or print their report card. */
 export function ReportsTab() {
   const classes = useClasses();
   const [chosen, setChosen] = useState("");
@@ -33,9 +33,11 @@ export function ReportsTab() {
         <table className="hr-list">
           <thead>
             <tr>
+              <th className="num">Position</th>
               <th>Student</th>
               <th>Adm. no.</th>
               <th className="num">Subjects marked</th>
+              <th className="num">Total</th>
               <th className="num">Average</th>
               <th className="num">Grade</th>
             </tr>
@@ -43,14 +45,17 @@ export function ReportsTab() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.student} className="cursor-pointer" onClick={() => setStudent(r.student)}>
+                {/* Equal averages share a place (1, 1, 3). No marks yet = no place. */}
+                <td className="num font-bold">{r.position ?? "—"}</td>
                 <td><div className="who"><Avatar name={r.full_name} />{r.full_name}</div></td>
                 <td className="font-mono">{r.admission_number}</td>
                 <td className="num">{r.subjects}</td>
+                <td className="num">{r.total === null ? "—" : `${r.total} / ${r.out_of}`}</td>
                 <td className="num">{r.average === null ? "—" : `${r.average}%`}</td>
                 <td className="num font-bold">{r.grade || "—"}</td>
               </tr>
             ))}
-            {!rows.length && <EmptyRow query={results} colSpan={5}>No students in this class.</EmptyRow>}
+            {!rows.length && <EmptyRow query={results} colSpan={7}>No students in this class.</EmptyRow>}
           </tbody>
         </table>
       </div>

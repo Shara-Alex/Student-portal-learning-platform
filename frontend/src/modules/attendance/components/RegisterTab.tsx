@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorText } from "@/lib/api";
+import { useMe } from "@/modules/core/api";
 import { useClasses } from "@/modules/students/api";
 import { useState } from "react";
 import { useMyRegisters, useRegister, useSaveRegister } from "../api";
@@ -20,12 +21,15 @@ const CHOICES: { value: Mark; letter: string; label: string; css: string }[] = [
 
 /** Homeroom's RegisterGrid: everyone starts Present, the teacher taps only the exceptions. */
 export function RegisterTab() {
+  const me = useMe().data;
   const classes = useClasses();
   const mine = useMyRegisters();
+  // The register belongs to the class teacher, so a teacher is only offered their own class(es). Admins see every class.
+  const options = (classes.data ?? []).filter((c) => me?.role === "admin" || me?.class_teacher_of.includes(c.id));
   const [chosen, setChosen] = useState("");
   const [date, setDate] = useState(today());
-  // Open on the class this teacher is class teacher of, if any; otherwise the first class.
-  const classId = chosen || String(mine.data?.[0]?.school_class ?? classes.data?.[0]?.id ?? "");
+  // Open on the first register this person is responsible for.
+  const classId = chosen || String(mine.data?.[0]?.school_class ?? options[0]?.id ?? "");
   const register = useRegister(classId, date);
 
   return (
@@ -35,7 +39,7 @@ export function RegisterTab() {
       </PageHeader>
       <div className="flex flex-wrap items-center gap-2">
         <Select className="w-48" aria-label="Class" value={classId} onChange={(e) => setChosen(e.target.value)}>
-          {classes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {options.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
         <Input className="w-44" type="date" aria-label="Date" max={today()} value={date} onChange={(e) => setDate(e.target.value || today())} />
       </div>
@@ -92,7 +96,7 @@ function Grid({ register, classId, date }: { register: Register; classId: string
           {register.submitted ? "Save changes" : "Submit register"}
         </Button>
       ) : (
-        <p className="text-sm text-ink-muted">Only this class's teachers can mark its register.</p>
+        <p className="text-sm text-ink-muted">Only this class's class teacher (or an administrator) can mark its register.</p>
       )}
     </div>
   );

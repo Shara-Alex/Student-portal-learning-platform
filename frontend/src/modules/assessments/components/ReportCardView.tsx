@@ -46,6 +46,11 @@ export function ReportCardView({ student, term, onBack }: { student: number; ter
             <div className="text-right">
               <p className="text-xs font-extrabold uppercase tracking-wider text-ink-muted">Average</p>
               <p className="font-mono text-[28px] leading-[34px] font-semibold">{pct(data.average)} {data.grade}</p>
+              {data.total !== null && (
+                <p className="font-mono text-sm text-ink-muted">
+                  Total {data.total} / {data.out_of}{data.position && ` · Position ${data.position} of ${data.class_size}`}
+                </p>
+              )}
             </div>
           )}
         </Card>
@@ -63,7 +68,7 @@ export function ReportCardView({ student, term, onBack }: { student: number; ter
 
       {showTranscript && transcript.data?.terms.map((t) => (
         <div key={t.term.id} className="space-y-2">
-          <h2 className="text-lg font-bold">{t.term.name} {t.term.year} <span className="font-mono font-medium text-ink-muted">· average {pct(t.average)} {t.grade}</span></h2>
+          <h2 className="text-lg font-bold">{t.term.name} {t.term.year} <span className="font-mono font-medium text-ink-muted">· {t.total !== null && `total ${t.total} / ${t.out_of} · `}average {pct(t.average)} {t.grade}</span></h2>
           <table className="hr-list">
             <thead>
               <tr><th>Subject</th><th className="num">Coursework</th><th className="num">Exam</th><th className="num">Term mark</th><th className="num">Grade</th></tr>

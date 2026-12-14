@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorText } from "@/lib/api";
-import { ROLE_LABELS } from "@/lib/roles";
+import { FAMILY, inGroup, ROLE_LABELS } from "@/lib/roles";
 import { useState, type FormEvent } from "react";
 import { useChangePassword, useMe, useSaveMe } from "./api";
 import type { User } from "./types";
@@ -24,6 +24,8 @@ export function AccountPage() {
 
 function Details({ user }: { user: User }) {
   const save = useSaveMe();
+  // Parent and student accounts are view-only: the server refuses every change except their own password.
+  const viewOnly = inGroup(user.role, FAMILY);
   const [form, setForm] = useState({ first_name: user.first_name, last_name: user.last_name, email: user.email, phone: user.phone });
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
 
@@ -35,7 +37,7 @@ function Details({ user }: { user: User }) {
   return (
     <>
       <PageHeader title="My account">
-        <Button form="account-form" busy={save.isPending}>Save</Button>
+        {!viewOnly && <Button form="account-form" busy={save.isPending}>Save</Button>}
       </PageHeader>
       {save.isSuccess && <p className="text-sm text-board">Saved.</p>}
       {save.isError && <p className="text-sm text-marker">{errorText(save.error)}</p>}
@@ -43,11 +45,15 @@ function Details({ user }: { user: User }) {
         <form id="account-form" onSubmit={onSubmit} className="max-w-2xl space-y-3">
           <Field side label="Username"><Input className="font-mono" disabled value={user.username} /></Field>
           <Field side label="Role"><Input disabled value={ROLE_LABELS[user.role]} /></Field>
-          <Field side label="First name"><Input value={form.first_name} onChange={set("first_name")} /></Field>
-          <Field side label="Last name"><Input value={form.last_name} onChange={set("last_name")} /></Field>
-          <Field side label="Email"><Input type="email" value={form.email} onChange={set("email")} /></Field>
-          <Field side label="Phone"><Input value={form.phone} onChange={set("phone")} /></Field>
-          <p className="text-sm text-ink-muted">Your email is where a "forgot password" link is sent. Only an administrator can change a username or a role.</p>
+          <Field side label="First name"><Input disabled={viewOnly} value={form.first_name} onChange={set("first_name")} /></Field>
+          <Field side label="Last name"><Input disabled={viewOnly} value={form.last_name} onChange={set("last_name")} /></Field>
+          <Field side label="Email"><Input type="email" disabled={viewOnly} value={form.email} onChange={set("email")} /></Field>
+          <Field side label="Phone"><Input disabled={viewOnly} value={form.phone} onChange={set("phone")} /></Field>
+          <p className="text-sm text-ink-muted">
+            {viewOnly
+              ? "Your account is for viewing. To correct these details, ask the school office. You can still change your password below."
+              : "Your email is where a \"forgot password\" link is sent. Only an administrator can change a username or a role."}
+          </p>
         </form>
       </Card>
     </>

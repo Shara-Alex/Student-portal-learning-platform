@@ -1,9 +1,11 @@
 import { ALL_STAFF, inGroup, OFFICE, TEACHING } from "@/lib/roles";
+import { currentTerm } from "@/lib/term";
 import { useApplications } from "@/modules/admissions/api";
 import { useMyRegisters } from "@/modules/attendance/api";
 import { useUnreadCount } from "@/modules/communication/api";
-import { schoolLogoUrl, useMe, useSchool } from "@/modules/core/api";
-import { GROUPS, modules, type Module } from "@/modules/registry";
+import { schoolLogoUrl, useMe, useSchool, useTerms } from "@/modules/core/api";
+import { useSubmissions } from "@/modules/assessments/api";
+import { canOpen, GROUPS, modules, type Module } from "@/modules/registry";
 import { GraduationCap, LayoutGrid, PanelLeftClose, PanelLeftOpen, Sun, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -19,7 +21,7 @@ export function Sidebar({ collapsed, onCollapse }: { collapsed: boolean; onColla
   const counts = useCounts();
   const role = me.data?.role;
   const isStaff = inGroup(role, ALL_STAFF);
-  const mine = modules.filter((m) => role && m.roles.includes(role));
+  const mine = modules.filter((m) => canOpen(m, me.data));
   const label = (m: Module) => (role === "student" && m.studentLabel) || m.label;
   const item = (m: Module) => (
     <Item key={m.name} to={`/${m.name}`} icon={m.icon} label={label(m)} active={pathname === `/${m.name}`} count={counts[m.name]} />
@@ -50,7 +52,7 @@ export function Sidebar({ collapsed, onCollapse }: { collapsed: boolean; onColla
                 </div>
               );
             })
-          : mine.map(item) /* families have three items, so no group headings */}
+          : mine.map(item) /* families have two items, so no group headings */}
       </nav>
 
       <div className="foot">
@@ -81,8 +83,13 @@ function useCounts(): Record<string, number> {
   const role = useMe().data?.role;
   const registers = useMyRegisters(inGroup(role, TEACHING));
   const applications = useApplications(inGroup(role, OFFICE));
-  const unread = useUnreadCount();
+  const unread = useUnreadCount(inGroup(role, ALL_STAFF));
+  // Marks handed in and waiting for THIS person (an HOD or an admin) to approve or return.
+  // Asked only once a current term exists: without one the server has nothing to count and answers with an error.
+  const hasTerm = !!currentTerm(useTerms().data?.results);
+  const handedIn = useSubmissions("", inGroup(role, TEACHING) && hasTerm);
   return {
+    assessments: (handedIn.data?.rows ?? []).filter((r) => r.status === "submitted" && r.can_review).length,
     attendance: (registers.data ?? []).filter((r) => !r.submitted).length,
     admissions: (applications.data ?? []).filter((a) => a.status === "applied").length,
     communication: unread.data?.count ?? 0,

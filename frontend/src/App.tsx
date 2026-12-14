@@ -13,8 +13,7 @@ import { HomePage } from "./modules/core/HomePage";
 import { LoginPage } from "./modules/core/LoginPage";
 import { NotFoundPage } from "./modules/core/NotFoundPage";
 import { ResetPasswordPage } from "./modules/core/ResetPasswordPage";
-import type { Role } from "./modules/core/types";
-import { modules } from "./modules/registry";
+import { canOpen, modules, type Module } from "./modules/registry";
 
 const queryClient = new QueryClient({
   // Runs for every load that fails, anywhere in the app.
@@ -29,11 +28,11 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
 });
 
-/** Shows a page only to the roles that may open it. Typing /fees as a teacher gets a plain "not yours" message. */
-function OnlyFor({ roles, children }: { roles: Role[]; children: ReactNode }) {
-  const role = useMe().data?.role;
-  if (!role) return null; // still finding out who is logged in
-  return roles.includes(role) ? children : <NotFoundPage denied />;
+/** Shows a page only to the people who may open it. Typing /fees as a teacher gets a plain "not yours" message. */
+function OnlyFor({ module, children }: { module: Module; children: ReactNode }) {
+  const me = useMe().data;
+  if (!me) return null; // still finding out who is logged in
+  return canOpen(module, me) ? children : <NotFoundPage denied />;
 }
 
 export default function App() {
@@ -55,7 +54,7 @@ export default function App() {
               <Route path="/apps" element={<AppsPage />} />
               <Route path="/account" element={<AccountPage />} />
               {modules.map((m) => (
-                <Route key={m.name} path={`/${m.name}`} element={<OnlyFor roles={m.roles}><m.page /></OnlyFor>} />
+                <Route key={m.name} path={`/${m.name}`} element={<OnlyFor module={m}><m.page /></OnlyFor>} />
               ))}
               {/* Any other address: */}
               <Route path="*" element={<NotFoundPage />} />

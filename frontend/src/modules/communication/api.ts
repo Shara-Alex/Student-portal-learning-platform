@@ -26,8 +26,9 @@ export function useOpenMessage(id: number | null) {
   });
 }
 
-export const useUnreadCount = () =>
-  useQuery({ queryKey: ["messages", "unread"], queryFn: () => api.get<{ count: number }>(`${BASE}/unread/`) });
+/** enabled = false for parents and students: messages are for staff, so they must not even ask. */
+export const useUnreadCount = (enabled = true) =>
+  useQuery({ queryKey: ["messages", "unread"], queryFn: () => api.get<{ count: number }>(`${BASE}/unread/`), enabled });
 
 export const useRecipients = (search: string) =>
   useQuery({ queryKey: ["recipients", search], queryFn: () => api.get<Recipient[]>(`${BASE}/recipients/${query({ search })}`) });

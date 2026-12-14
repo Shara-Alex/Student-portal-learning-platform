@@ -1,7 +1,7 @@
 import { api, type Paginated } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AcademicYear, School, Term, User } from "./types";
+import type { AcademicYear, Me, School, Term, User } from "./types";
 
 export async function login(username: string, password: string) {
   const data = await api.post<{ access: string; refresh: string }>("/api/auth/login/", { username, password });
@@ -58,7 +58,7 @@ export const useResetPassword = () =>
 
 // Hooks: components call these; TanStack Query caches and refetches for us.
 export const useMe = () =>
-  useQuery({ queryKey: ["me"], queryFn: () => api.get<User>("/api/auth/me/"), enabled: auth.isLoggedIn() });
+  useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/auth/me/"), enabled: auth.isLoggedIn() });
 
 export const useSchool = () =>
   useQuery({ queryKey: ["school"], queryFn: () => api.get<School | null>("/api/core/school/") });

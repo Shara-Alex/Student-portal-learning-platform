@@ -6,7 +6,9 @@ import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { errorText } from "@/lib/api";
 import { useClasses } from "@/modules/students/api";
+import { Clock } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAssignments, useDeleteLesson, usePeriods, useSaveLesson, useTimetable } from "../api";
 import { DAYS, type Period, type TimetableEntry } from "../types";
 import { TimetableGrid } from "./TimetableGrid";
@@ -28,7 +30,10 @@ export function TimetableTab({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Class timetables" />
+      <PageHeader title="Class timetables">
+        {/* The periods of the school day are set up once; this is the way in (it is not in the tabs). */}
+        {canEdit && <Link to="/academics?tab=periods" className="hr-btn"><Clock size={16} /> Set up periods</Link>}
+      </PageHeader>
       <Select className="w-48" value={classId} onChange={(e) => setChosen(e.target.value)}>
         {classes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </Select>

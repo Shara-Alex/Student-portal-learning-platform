@@ -2,21 +2,24 @@ import { TermPicker } from "@/components/TermPicker";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Photo } from "@/components/ui/photo";
 import { Select } from "@/components/ui/select";
+import { SubjectTag } from "@/components/ui/subject-tag";
 import { useSections } from "@/lib/sections";
-import { usePeriods, useTimetable } from "@/modules/academics/api";
+import { useAssignments, usePeriods, useTimetable } from "@/modules/academics/api";
 import { TimetableGrid } from "@/modules/academics/components/TimetableGrid";
 import { ReportCardView } from "@/modules/assessments/components/ReportCardView";
 import { useStudentAttendance } from "@/modules/attendance/api";
 import { attendanceTone } from "@/modules/attendance/components/SummaryTab";
 import { useMoney, useStatement } from "@/modules/fees/api";
 import { InvoiceDetail } from "@/modules/fees/components/InvoiceDetail";
+import { studentPhotoUrl } from "@/modules/students/api";
 import type { Student } from "@/modules/students/types";
 import { useState } from "react";
 import { sections } from "./sections";
 import { useChild } from "./useChild";
 
-/** What a parent (or the student) sees about one child: results, attendance, fees and timetable. Read-only. */
+/** What a parent (or the student) sees about one child: marks, attendance, fees, and the timetable with its teachers. Read-only. */
 export function PortalPage() {
   const { current } = useSections(sections);
   const { children, child, setChild, loading } = useChild();
@@ -33,6 +36,7 @@ export function PortalPage() {
     <div className="space-y-4">
       <PageHeader title={title} />
       <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <Photo url={studentPhotoUrl(child.id)} has={child.has_photo} name={child.full_name} className="size-10" />
         {children.length > 1 ? (
           <Select className="w-56" aria-label="Child" value={child.id} onChange={(e) => setChild(e.target.value)}>
             {children.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
@@ -97,6 +101,24 @@ function Fees({ child }: { child: Student }) {
 function Timetable({ child }: { child: Student }) {
   const periods = usePeriods();
   const lessons = useTimetable({ school_class: String(child.current_class ?? "") }, !!child.current_class);
+  const teachers = useAssignments({ school_class: String(child.current_class ?? "") }, !!child.current_class);
   if (!child.current_class) return <Card className="text-ink-muted">{child.first_name} has not been placed in a class yet.</Card>;
-  return <TimetableGrid periods={periods.data ?? []} entries={lessons.data ?? []} detail={(e) => e.teacher_name} highlightDay={new Date().getDay()} />;
+  return (
+    <div className="space-y-4">
+      <TimetableGrid periods={periods.data ?? []} entries={lessons.data ?? []} detail={(e) => e.teacher_name} highlightDay={new Date().getDay()} />
+      {/* Who teaches the class each subject, so a family knows whom to ask at the school. */}
+      <h2 className="pt-2 text-lg font-bold">Teachers</h2>
+      <div className="overflow-x-auto">
+        <table className="hr-list">
+          <thead><tr><th>Subject</th><th>Teacher</th></tr></thead>
+          <tbody>
+            {teachers.data?.map((a) => (
+              <tr key={a.id}><td><SubjectTag group={a.subject_group}>{a.subject_name}</SubjectTag></td><td className="font-bold">{a.teacher_name}</td></tr>
+            ))}
+            {teachers.data?.length === 0 && <tr><td colSpan={2} className="!py-6 text-center text-ink-muted">No subjects have been set for this class yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }

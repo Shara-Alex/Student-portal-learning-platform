@@ -45,10 +45,11 @@ export interface Student {
   current_class: number | null;
   current_class_name: string;
   username: string; // the student's own portal login, or ""
+  has_photo: boolean; // the picture itself is at /api/students/students/<id>/photo/ (needs the login token)
 }
 
 /** What we send when saving a student. `school_class` sets the class for the current year. */
-export type StudentInput = Omit<Student, "id" | "full_name" | "guardian_details" | "current_class" | "current_class_name" | "username"> & {
+export type StudentInput = Omit<Student, "id" | "full_name" | "guardian_details" | "current_class" | "current_class_name" | "username" | "has_photo"> & {
   school_class: number | null;
 };
 export type GuardianInput = Omit<Guardian, "id" | "full_name" | "username">;

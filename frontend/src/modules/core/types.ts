@@ -13,6 +13,13 @@ export interface User {
   phone: string;
 }
 
+/** The logged-in user: a User plus three facts the frontend uses to decide what to show (GET /api/auth/me/). */
+export interface Me extends User {
+  class_teacher_of: number[];   // ids of the classes whose register is theirs. Empty for a teacher = no Attendance app
+  hod_of: number[];             // ids of the departments they head. Not empty = they review marks
+  staff_member: number | null;  // id of their employee record, if one is linked
+}
+
 export interface School {
   id: number;
   name: string;

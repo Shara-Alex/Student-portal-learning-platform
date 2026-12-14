@@ -1,3 +1,4 @@
+import { PhotoBox } from "@/components/PhotoBox";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -6,7 +7,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { errorText } from "@/lib/api";
 import { useState, type FormEvent } from "react";
-import { useClasses, useSaveStudent } from "../api";
+import { studentPhotoUrl, useClasses, useSaveStudent, useStudentPhoto } from "../api";
 import { BLOOD_GROUPS, type Gender, type Guardian, type Student, type StudentStatus } from "../types";
 import { GuardianPicker } from "./GuardianPicker";
 import { LoginBox } from "./LoginBox";
@@ -15,6 +16,9 @@ import { LoginBox } from "./LoginBox";
 export function StudentForm({ student, onClose }: { student: Student | null; onClose: () => void }) {
   const classes = useClasses();
   const save = useSaveStudent();
+  const photo = useStudentPhoto();
+  // After an upload the fresh record comes back from the server; until then, go by what we opened with.
+  const hasPhoto = photo.data?.has_photo ?? student?.has_photo ?? false;
 
   const [form, setForm] = useState({
     admission_number: student?.admission_number ?? "",
@@ -102,6 +106,18 @@ export function StudentForm({ student, onClose }: { student: Student | null; onC
       <div className="mt-4">
         <GuardianPicker selected={guardians} onChange={setGuardians} />
       </div>
+
+      {student && (
+        <PhotoBox
+          url={studentPhotoUrl(student.id)}
+          has={hasPhoto}
+          name={student.full_name}
+          busy={photo.isPending}
+          error={photo.isError ? errorText(photo.error) : undefined}
+          onPick={(file) => photo.mutate({ id: student.id, file })}
+          onRemove={() => photo.mutate({ id: student.id, file: null })}
+        />
+      )}
 
       {student && <LoginBox kind="students" id={student.id} username={student.username} who="student" />}
 

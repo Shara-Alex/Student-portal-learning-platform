@@ -52,6 +52,24 @@ export function usePromote() {
   });
 }
 
+export const studentPhotoUrl = (id: number) => `${BASE}/students/${id}/photo/`;
+
+/** Upload a student's photo (a File) or remove it (null). A file cannot travel as JSON, so an upload goes as FormData. */
+export function useStudentPhoto() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file }: { id: number; file: File | null }) => {
+      let body: FormData | { photo: null } = { photo: null };
+      if (file) {
+        body = new FormData();
+        body.set("photo", file);
+      }
+      return api.patch<Student>(`${BASE}/students/${id}/`, body);
+    },
+    onSuccess: () => ["students", "photo"].forEach((key) => client.invalidateQueries({ queryKey: [key] })),
+  });
+}
+
 /** Give a guardian or a student a username and password for the portal. kind = "guardians" | "students". */
 export function useCreateLogin(kind: "guardians" | "students") {
   const client = useQueryClient();

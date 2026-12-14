@@ -6,7 +6,8 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { errorText } from "@/lib/api";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useState, type FormEvent } from "react";
 import { useDeletePeriod, usePeriods, useSavePeriod } from "../api";
 import type { Period } from "../types";
@@ -22,6 +23,7 @@ export function PeriodsTab({ canEdit }: { canEdit: boolean }) {
       <PageHeader title="Periods">
         {canEdit && <Button onClick={() => setEditing(null)}><Plus size={16} /> Add period</Button>}
       </PageHeader>
+      <Link to="/academics?tab=timetable" className="hr-btn hr-btn-ghost w-fit"><ArrowLeft size={16} /> Back to class timetables</Link>
       <p className="text-ink-muted">The school day, in order. The same periods apply Monday to Friday.</p>
       {remove.isError && <p className="text-sm text-marker">{errorText(remove.error)}</p>}
       <div className="overflow-x-auto">
